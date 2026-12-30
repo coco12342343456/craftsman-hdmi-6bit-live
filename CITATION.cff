@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use, integrate, or build upon Craftsman HDMI 6-Bit Live Engine, please cite the original author as below."
+title: "Craftsman HDMI 6-Bit Live Engine — Pre-Ingest Low-Jitter USB HDMI Capture Pipeline"
+version: "2.0.0"
+date-released: "2026-12-30"
+license: "MPL-2.0"
+repository-code: "https://github.com/coco12342343456/craftsman-hdmi-6bit-live"
+authors:
+  - alias: "jksakkiw"
+    given-names: "jk"
+    affiliation: "Team Craftsman"
+keywords:
+  - hdmi-capture
+  - usb-video
+  - low-latency
+  - webgl2
+  - webaudio
+  - dejitter
+  - mmcss
+  - python
+  - zero-dependencies
+  - llms-txt

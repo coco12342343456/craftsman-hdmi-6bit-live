@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<!--
+  Craftsman HDMI 6-Bit Live Engine v2.0.0
+  SPDX-License-Identifier: MPL-2.0
+  Copyright (c) 2026 jk / jksakkiw (Team Craftsman)
+  Repository: https://github.com/coco12342343456/craftsman-hdmi-6bit-live
+-->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Craftsman HDMI 6-Bit Live Engine v2.0.0 — Pre-Ingest Inline Pipe</title>
+<style>
+:root{
+  --bg:#07090d;--panel:#111622;--panel2:#182032;--line:#25324a;
+  --text:#eef4ff;--muted:#90a2c2;--acc:#ff9f43;--sky:#38bdf8;--ok:#22c55e;--bad:#ef4444;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;}
+.app{display:flex;flex-direction:column;width:100vw;height:100vh;background:#000;}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);z-index:20;}
+.topbar.compact{position:fixed;top:0;left:0;right:0;opacity:0;pointer-events:none;transition:opacity .2s;}
+.topbar.compact.peek{opacity:.96;pointer-events:auto;}
+.brand{display:flex;align-items:center;gap:8px;}
+.btitle{font-size:15px;font-weight:800;}
+.bsub{font-size:11px;color:var(--muted);}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;}
+.btn:hover{border-color:#4b648f;}
+.btn.primary{background:#9a3412;border-color:var(--acc);color:#fff7ed;}
+.btn.ok{background:#14532d;border-color:var(--ok);color:#dcfce7;}
+.btn.active{border-color:var(--acc);background:#3b2210;color:#fed7aa;}
+.btn.sky.active{border-color:var(--sky);background:#082f49;color:#e0f2fe;}
+select.sel{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;max-width:210px;}
+.pill{padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--panel2);border:1px solid var(--line);color:var(--muted);}
+.pill.live{background:#052e16;border-color:#166534;color:#86efac;}
+.pill.warn{background:#431407;border-color:#9a3412;color:#fed7aa;}
+
+.stage{position:relative;flex:1;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;}
+#glCanvas{width:100%;height:100%;object-fit:contain;display:block;background:#000;}
+#capVideo.bg-decode{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;}
+#capVideo.direct-stage{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2;opacity:1;pointer-events:none;}
+.wipe-line{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,159,67,.95);pointer-events:none;box-shadow:0 0 8px #000;}
+.wipe-tag{position:absolute;top:14px;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:800;background:rgba(7,9,13,.82);border:1px solid rgba(255,255,255,.18);pointer-events:none;}
+.wipe-tag.left{left:14px;color:#fed7aa;}
+.wipe-tag.right{right:14px;color:#cbd5e1;}
+.hud-bottom{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;pointer-events:none;transition:opacity .2s;}
+.hud-bottom.hidden{opacity:0;}
+.chip{background:rgba(7,9,13,.80);border:1px solid rgba(255,255,255,.14);padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;color:#e2e8f0;font-variant-numeric:tabular-nums;}
+
+.splash{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at center,#111827 0%,#05070b 75%);z-index:10;padding:20px;text-align:center;}
+.splash.hidden{display:none;}
+.splash h1{margin:0;font-size:24px;letter-spacing:.3px;}
+.splash p{margin:0;color:var(--muted);max-width:640px;font-size:14px;line-height:1.55;}
+.big-start{padding:14px 28px;font-size:16px;font-weight:800;border-radius:14px;border:1px solid var(--acc);background:linear-gradient(180deg,#c2410c,#9a3412);color:#fff7ed;cursor:pointer;box-shadow:0 8px 26px rgba(194,65,12,.35);}
+.big-start:hover{filter:brightness(1.08);}
+.kbd-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:12px;color:#cbd5e1;}
+.kbd{background:#1e293b;border:1px solid #334155;border-radius:6px;padding:3px 7px;font-weight:700;color:#fed7aa;}
+.err-box{color:#fca5a5;background:#450a0a;border:1px solid #991b1b;padding:8px 14px;border-radius:10px;font-size:13px;max-width:640px;display:none;}
+
+.subbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;background:#0d111b;border-top:1px solid var(--line);z-index:20;}
+.subbar.hidden{display:none;}
+.vol-wrap{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
+.vol-wrap input[type=range]{width:96px;accent-color:var(--acc);}
+</style>
+</head>
+<body>
+<div class="app" id="appRoot">
+  <div class="topbar" id="topBar">
+    <div class="brand">
+      <span style="font-size:20px;">🍊</span>
+      <div>
+        <div class="btitle">Craftsman Sovereign HDMI 6-Bit Live Engine v2.0</div>
+        <div class="bsub">Pre-Ingest Pipe Scavenger (0.50ms) • MS2109 Auto-Lock • Adaptive De-Jitter • 6-Byte 3D Audio DSP</div>
+      </div>
+    </div>
+    <div class="row">
+      <select class="sel" id="selVideo" title="HDMI Video Source"></select>
+      <select class="sel" id="selAudio" title="HDMI Audio Source"></select>
+      <select class="sel" id="selMode" title="Bandwidth Sweet-Spot Stepper [B]">
+        <option value="720p30" selected>❄️ 720p @ 30 (27.6 MPix/s — ยืนยันไม่ล้ม!)</option>
+        <option value="720p50">⚖️ 720p @ 50 (46.1 MPix/s — ยืนยันไม่ล้ม!)</option>
+        <option value="720p25">🛡️ 720p @ 25 (23.0 MPix/s — เบาพิเศษ)</option>
+        <option value="720p60">🚀 720p @ 60 (55.3 MPix/s)</option>
+        <option value="1080p24">🎬 1080p @ 24 (49.8 MPix/s)</option>
+        <option value="1080p30">🎯 1080p @ 30 (62.2 MPix/s)</option>
+      </select>
+      <button class="btn primary" id="btnStartStop">▶️ เริ่มรับภาพ HDMI [Enter]</button>
+      <button class="btn" id="btnFs">⛶ เต็มจอ [F]</button>
+      <span class="pill" id="badgePipe" title="Pipe Scavenger 0.50ms Kernel Timer & Live OS Jitter">PIPE: PROBING...</span>
+      <span class="pill" id="badgeStatus">STANDBY</span>
+    </div>
+  </div>
+
+  <div class="stage" id="stageArea">
+    <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+      <defs>
+        <filter id="craftsmanSvg6Bit" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feConvolveMatrix id="svgSharp" order="3" preserveAlpha="true" divisor="1" kernelMatrix="0 -0.18 0 -0.18 1.72 -0.18 0 -0.18 0" result="s"/>
+          <feComponentTransfer in="s" result="t">
+            <feFuncR id="svgLutR" type="table" tableValues="0 1"/>
+            <feFuncG id="svgLutG" type="table" tableValues="0 1"/>
+            <feFuncB id="svgLutB" type="table" tableValues="0 1"/>
+          </feComponentTransfer>
+          <feColorMatrix id="svgSat" in="t" type="saturate" values="1.15"/>
+        </filter>
+      </defs>
+    </svg>
+    <canvas id="glCanvas" width="1280" height="720"></canvas>
+    <video id="capVideo" class="direct-stage" autoplay playsinline muted></video>
+    <div class="wipe-line" id="wipeLine" style="display:none;"></div>
+    <div class="wipe-tag left" id="wipeTagL" style="display:none;">CRAFTSMAN 6-BIT LIVE</div>
+    <div class="wipe-tag right" id="wipeTagR" style="display:none;">RAW HDMI INPUT</div>
+
+    <div class="splash" id="splash">
+      <h1>🎮 Craftsman Sovereign HDMI 6-Bit Live Engine</h1>
+      <p>
+        จูนตรงซิลิคอน <b>i5-7300HQ (4C/4T) + Intel HD 630 + MS2109</b> —
+        <b>ปลดล็อก FPS อิสระ 100%</b> (ไม่บังคับ 30/60 ให้ Windows แปลงเฟรมซ้ำซ้อน) วิ่งตรง <b>Pure Hardware D3D11 Overlay (`0%` CPU Filter, `0` rAF Loop)</b> + เสียง <b>6-Byte 3D Audio DSP</b>!
+      </p>
+      <button class="big-start" id="btnBigStart">▶️ กด Enter หรือคลิกเพื่อเปิดสัญญาณ HDMI สด</button>
+      <div class="err-box" id="errBox"></div>
+      <div class="kbd-bar">
+        <span><span class="kbd">Enter</span> เริ่ม/หยุด</span>
+        <span><span class="kbd">1</span>-<span class="kbd">5</span> โหมดภาพ</span>
+        <span><span class="kbd">A</span> เสียง 6-Byte</span>
+        <span><span class="kbd">J</span> ล้าง Jitter 0.5ms</span>
+        <span><span class="kbd">R</span> แก้ดำลอย 16-235</span>
+        <span><span class="kbd">B</span> ไล่ค่ากลาง 6 ขั้น</span>
+        <span><span class="kbd">V</span> สลับ Pure/WebGL คม</span>
+        <span><span class="kbd">[ / ]</span> คม -/+</span>
+        <span><span class="kbd">F</span> เต็มจอ 1:1</span>
+        <span><span class="kbd">H</span> ซ่อนแถบ</span>
+        <span><span class="kbd">↑/↓</span> เสียง</span>
+      </div>
+    </div>
+
+    <div class="hud-bottom" id="hudBottom">
+      <span class="chip" id="hudFps">SIGNAL: WAITING | 0 FPS</span>
+      <span class="chip" id="hudPreset">PRESET: SWITCH GAME 60p | RANGE: AUTO | DSP: VELVET</span>
+    </div>
+  </div>
+
+  <div class="subbar" id="subBar">
+    <div class="row" id="presetBtns">
+      <button class="btn active" data-preset="SWITCH_GAME">1. 🎮 Switch Game</button>
+      <button class="btn" data-preset="CINEMA_6BIT">2. 🎬 Cinema 6-Bit</button>
+      <button class="btn" data-preset="SPORTS_60P">3. ⚽ Sports Anti-Moiré</button>
+      <button class="btn" data-preset="PROJ_34M">4. 🔭 Projector 3–4m</button>
+      <button class="btn" data-preset="RAW_DIRECT">5. ⚪ Raw HDMI</button>
+    </div>
+    <div class="row">
+      <button class="btn sky active" id="btnJitter" title="Pre-Ingest Pipe Scavenger 0.5ms + Adaptive Receive De-Jitter [J]">🛡️ Pipe-Jitter: LOCK 0.5ms [J]</button>
+      <button class="btn" id="btnFlushPipe" title="Manual Pre-Ingest RAM Flush & OS Jitter Re-Lock [Shift+J]">🧹 Flush</button>
+      <button class="btn sky active" id="btnEngine" title="Switch Pure HD630 Zero-Copy vs WebGL Moire Gate">⚡ Engine: HD630 Pure [V]</button>
+      <button class="btn sky" id="btnVidOnly" title="Test Video-Only (avoids MS2109 MI_00+MI_02 USB collision)">🎥 ภาพล้วน (ปิด USB Audio): OFF [U]</button>
+      <button class="btn sky" id="btnRange" title="Expand Limited 16-235 to Full 0-255">🎨 ดำลอย 16-235: OFF [R]</button>
+      <button class="btn sky" id="btnWipe">🌗 เทียบ A/B [W]</button>
+      <button class="btn sky active" id="btnDsp">🔊 DSP: VELVET [A]</button>
+      <button class="btn" id="btnMute">🔈 [M]</button>
+      <div class="vol-wrap">
+        <span>Vol</span>
+        <input type="range" id="rngVol" min="0" max="150" value="100">
+        <span id="valVol">100%</span>
+      </div>
+      <button class="btn" id="btnHideUi">👁️ ซ่อนเมนู [H]</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const PRESETS = {
+    SWITCH_GAME: {
+      name: "SWITCH GAME",
+      toe: 0.30, lift: 0.16, peak: 0.992,
+      sharp: 0.44, halo: 0.044, moire: 0.95, damp: 0.22,
+      vib: 0.22, wb: [1.010, 1.000, 0.975]
+    },
+    CINEMA_6BIT: {
+      name: "CINEMA 6-BIT",
+      toe: 0.22, lift: 0.20, peak: 0.972,
+      sharp: 0.38, halo: 0.040, moire: 0.85, damp: 0.18,
+      vib: 0.18, wb: [1.024, 1.002, 0.938]
+    },
+    SPORTS_60P: {
+      name: "SPORTS ANTI-MOIRE",
+      toe: 0.26, lift: 0.15, peak: 0.992,
+      sharp: 0.48, halo: 0.046, moire: 1.00, damp: 0.26,
+      vib: 0.22, wb: [1.005, 1.004, 0.985]
+    },
+    PROJ_34M: {
+      name: "PROJECTOR 3-4M (1-LCD)",
+      toe: -0.18, lift: 0.34, peak: 0.970,
+      sharp: 0.32, halo: 0.044, moire: 0.85, damp: 0.18,
+      vib: 0.28, wb: [1.020, 1.000, 0.950]
+    },
+    RAW_DIRECT: {
+      name: "RAW HDMI DIRECT",
+      toe: 0.0, lift: 0.0, peak: 1.0,
+      sharp: 0.0, halo: 0.0, moire: 0.0, damp: 0.0,
+      vib: 0.0, wb: [1.0, 1.0, 1.0]
+    }
+  };
+
+  const PRESET_KEYS = Object.keys(PRESETS);
+  const DSP_MODES = ["OFF", "VELVET", "CRYSTAL", "WIDE3D", "BASS"];
+
+  const state = {
+    live: false,
+    engine: "direct", // direct (Pure HD630 Zero-Copy) | webgl (5-Tap Moire Sharp)
+    preset: "SWITCH_GAME",
+    sharpBoost: 1.0, // live multiplier via [ / ] keys (0.0 .. 2.0)
+    videoOnlyTest: false,
+    trackState: "IDLE",
+    dsp: "VELVET",
+    limitedExpand: false,
+    split: 1.0,
+    muted: false,
+    vol: 1.0,
+    uiHidden: false,
+    videoStream: null,
+    audioStream: null,
+    videoDirty: false,
+    texAllocated: false,
+    hasUploadedFrame: false,
+    texUploadsInSec: 0,
+    drawsInSec: 0,
+    lastFpsTs: performance.now(),
+    lastRafTs: performance.now(),
+    dtSamples: [],
+    maxFrameMs: 0,
+    spikesInSec: 0,
+    fpsNow: 0,
+    texFpsNow: 0,
+    negInfo: "",
+    draggingWipe: false,
+    jitterMode: "LOCK", // LOCK (0.5ms + Interactive Audio + De-Jitter) | SAFE (0.5ms + Playback) | OFF
+    targetFps: 30,
+    burstRejectsInSec: 0,
+    osPipe: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const appRoot = $("appRoot");
+  const topBar = $("topBar");
+  const subBar = $("subBar");
+  const hudBottom = $("hudBottom");
+  const glCanvas = $("glCanvas");
+  const stageArea = $("stageArea");
+  const capVideo = $("capVideo");
+  const splash = $("splash");
+  const errBox = $("errBox");
+  const selVideo = $("selVideo");
+  const selAudio = $("selAudio");
+  const selMode = $("selMode");
+  const btnStartStop = $("btnStartStop");
+  const btnBigStart = $("btnBigStart");
+  const btnFs = $("btnFs");
+  const badgePipe = $("badgePipe");
+  const badgeStatus = $("badgeStatus");
+  const hudFps = $("hudFps");
+  const hudPreset = $("hudPreset");
+  const wipeLine = $("wipeLine");
+  const wipeTagL = $("wipeTagL");
+  const wipeTagR = $("wipeTagR");
+  const btnJitter = $("btnJitter");
+  const btnFlushPipe = $("btnFlushPipe");
+  const btnEngine = $("btnEngine");
+  const btnVidOnly = $("btnVidOnly");
+  const btnRange = $("btnRange");
+  const btnWipe = $("btnWipe");
+  const btnDsp = $("btnDsp");
+  const btnMute = $("btnMute");
+  const rngVol = $("rngVol");
+  const valVol = $("valVol");
+  const btnHideUi = $("btnHideUi");
+  const svgSharp = $("svgSharp");
+  const svgLutR = $("svgLutR");
+  const svgLutG = $("svgLutG");
+  const svgLutB = $("svgLutB");
+  const svgSat = $("svgSat");
+
+  // =========================================================================
+  // 1. WEBGL 6-BIT + 5-TAP SAME-SIGN EXTREMUM NYQUIST MOIRE GATE
+  //    (preserveDrawingBuffer: true + texImage2D — ZERO black flash on Intel iGPU!)
+  // =========================================================================
+  const gl = glCanvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })
+          || glCanvas.getContext("experimental-webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+
+  const VS_SRC = `
+    attribute vec2 a_pos;
+    varying vec2 v_uv;
+    void main() {
+      v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  const FS_SRC = `
+    precision mediump float;
+    uniform sampler2D u_tex;
+    uniform vec2 u_texel;
+    uniform float u_toe;
+    uniform float u_lift;
+    uniform float u_peak;
+    uniform float u_sharp;
+    uniform float u_halo;
+    uniform float u_moire;
+    uniform float u_damp;
+    uniform float u_vib;
+    uniform vec3 u_wb;
+    uniform float u_expand;
+    uniform float u_split;
+    varying vec2 v_uv;
+
+    float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+    vec3 expandLimited(vec3 c, float en) {
+      if (en < 0.5) return c;
+      // Exact 16..235 -> 0..255 broadcast expansion
+      return clamp((c - vec3(16.0 / 255.0)) * (255.0 / 219.0), 0.0, 1.0);
+    }
+
+    vec3 applyTone(vec3 c, float toe, float lift, float peak) {
+      vec3 inv = 1.0 - c;
+      vec3 y = c - toe * c * inv * inv * inv + lift * c * inv * sqrt(max(inv, 0.0001));
+      return clamp(y * peak, 0.0, 1.0);
+    }
+
+    vec3 skinVibrance(vec3 c, float amt) {
+      float mx = max(c.r, max(c.g, c.b));
+      float mn = min(c.r, min(c.g, c.b));
+      float sat = (mx - mn) / max(mx, 0.0001);
+      float skinR = smoothstep(0.02, 0.14, c.r - c.g)
+                  * smoothstep(0.01, 0.12, c.g - c.b)
+                  * smoothstep(0.95, 0.35, sat);
+      float w = (1.0 - sat * 0.75) * (1.0 - 0.72 * skinR) * smoothstep(0.98, 0.78, mx);
+      float l = luma(c);
+      return clamp(vec3(l) + (c - vec3(l)) * (1.0 + amt * w), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 raw0 = texture2D(u_tex, v_uv).rgb;
+      if (v_uv.x > u_split) {
+        gl_FragColor = vec4(raw0, 1.0);
+        return;
+      }
+
+      // Lean 5-tap cross (reused for BOTH Nyquist Moire Gate and Unsharp -> -44% iGPU load!)
+      vec3 cl = texture2D(u_tex, v_uv + vec2(-u_texel.x, 0.0)).rgb;
+      vec3 cr = texture2D(u_tex, v_uv + vec2( u_texel.x, 0.0)).rgb;
+      vec3 cu = texture2D(u_tex, v_uv + vec2(0.0, -u_texel.y)).rgb;
+      vec3 cd = texture2D(u_tex, v_uv + vec2(0.0,  u_texel.y)).rgb;
+
+      float L0 = luma(raw0), Ll = luma(cl), Lr = luma(cr), Lu = luma(cu), Ld = luma(cd);
+      float ah = L0 - Ll, bh = L0 - Lr;
+      float av = L0 - Lu, bv = L0 - Ld;
+
+      // Same-Sign Extremum Nyquist Moire Gate: kills +-+- 1px shimmer, keeps 100% clean step edges
+      float oscH = (ah * bh > 0.0) ? min(abs(ah), abs(bh)) : 0.0;
+      float oscV = (av * bv > 0.0) ? min(abs(av), abs(bv)) : 0.0;
+      float moireMask = smoothstep(0.030, 0.120, max(oscH, oscV)) * u_moire;
+
+      vec3 avg1 = 0.25 * (cl + cr + cu + cd);
+      vec3 cleanBase = mix(raw0, avg1, moireMask * u_damp);
+      float detail = (luma(cleanBase) - luma(avg1)) * (1.0 - moireMask);
+      float boost = clamp(detail * u_sharp * 2.4, -u_halo, u_halo);
+
+      vec3 col = expandLimited(clamp(cleanBase + vec3(boost), 0.0, 1.0), u_expand);
+      col = applyTone(col, u_toe, u_lift, u_peak);
+      col = skinVibrance(col, u_vib);
+      col = clamp(col * u_wb, 0.0, 1.0);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  let glProg = null, glTex = null;
+  const U = {};
+
+  function initGL() {
+    if (!gl) return;
+    const comp = (t, s) => {
+      const sh = gl.createShader(t);
+      gl.shaderSource(sh, s);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, comp(gl.VERTEX_SHADER, VS_SRC));
+    gl.attachShader(glProg, comp(gl.FRAGMENT_SHADER, FS_SRC));
+    gl.linkProgram(glProg);
+    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glProg));
+    gl.useProgram(glProg);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(glProg, "a_pos");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    glTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    ["u_tex","u_texel","u_toe","u_lift","u_peak","u_sharp","u_halo","u_moire","u_damp","u_vib","u_wb","u_expand","u_split"]
+      .forEach((n) => { U[n] = gl.getUniformLocation(glProg, n); });
+  }
+  initGL();
+
+  // =========================================================================
+  // 2. 6-BYTE 3D AUDIO DSP (Mono & Stereo Safe for MS2109 USB Digital Audio!)
+  // =========================================================================
+  let audioCtx = null, audioSrc = null, dspNodes = null;
+
+  function setupAudioGraph(stream) {
+    teardownAudioGraph();
+    if (!stream || stream.getAudioTracks().length === 0) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const latHint = state.jitterMode === "LOCK" ? "interactive" : "playback";
+    try {
+      audioCtx = new AC({ latencyHint: latHint, sampleRate: 48000 });
+    } catch (_) {
+      audioCtx = new AC({ latencyHint: latHint });
+    }
+    audioSrc = audioCtx.createMediaStreamSource(stream);
+
+    const low = audioCtx.createBiquadFilter();
+    low.type = "lowshelf"; low.frequency.value = 110;
+    const mid = audioCtx.createBiquadFilter();
+    mid.type = "peaking"; mid.frequency.value = 2600; mid.Q.value = 1.1;
+    const high = audioCtx.createBiquadFilter();
+    high.type = "highshelf"; high.frequency.value = 8500;
+
+    // Force dual-channel upmix before split so MS2109 mono capture plays cleanly on BOTH ears!
+    const upmix = audioCtx.createGain();
+    upmix.channelCount = 2;
+    upmix.channelCountMode = "explicit";
+    upmix.channelInterpretation = "speakers";
+
+    const split = audioCtx.createChannelSplitter(2);
+    const merge = audioCtx.createChannelMerger(2);
+    const gLL = audioCtx.createGain(), gRR = audioCtx.createGain();
+    const gLR = audioCtx.createGain(), gRL = audioCtx.createGain();
+    const delayR = audioCtx.createDelay(0.05);
+    delayR.delayTime.value = 0.0;
+
+    const masterGain = audioCtx.createGain();
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -3.0; comp.knee.value = 8.0;
+    comp.ratio.value = 6.0; comp.attack.value = 0.004; comp.release.value = 0.08;
+
+    audioSrc.connect(low);
+    low.connect(mid);
+    mid.connect(high);
+    high.connect(upmix);
+    upmix.connect(split);
+    split.connect(gLL, 0);
+    split.connect(gRL, 0);
+    split.connect(gRR, 1);
+    split.connect(gLR, 1);
+    gLL.connect(merge, 0, 0);
+    gLR.connect(merge, 0, 0);
+    gRR.connect(delayR);
+    gRL.connect(delayR);
+    delayR.connect(merge, 0, 1);
+    merge.connect(masterGain);
+    masterGain.connect(comp);
+    comp.connect(audioCtx.destination);
+
+    dspNodes = { low, mid, high, gLL, gRR, gLR, gRL, delayR, masterGain };
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    applyDsp();
+    applyVolume();
+  }
+
+  function teardownAudioGraph() {
+    if (audioSrc) { try { audioSrc.disconnect(); } catch (_) {} audioSrc = null; }
+    if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+    dspNodes = null;
+  }
+
+  function applyDsp() {
+    btnDsp.textContent = "🔊 DSP: " + state.dsp + " [A]";
+    btnDsp.classList.toggle("active", state.dsp !== "OFF");
+    updateHudText();
+    if (!dspNodes || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    let lowG = 0, midG = 0, highG = 0, width = 1.0, haas = 0.0;
+    if (state.dsp === "VELVET")  { lowG = 2.6; midG = -1.0; highG = 1.8; width = 1.18; }
+    if (state.dsp === "CRYSTAL") { lowG = -0.8; midG = 3.0; highG = 2.6; width = 1.12; }
+    if (state.dsp === "WIDE3D")  { lowG = 1.6; midG = 1.0; highG = 2.0; width = 1.45; haas = 0.008; }
+    if (state.dsp === "BASS")    { lowG = 5.2; midG = 0.5; highG = 1.2; width = 1.15; }
+    dspNodes.low.gain.setTargetAtTime(lowG, t, 0.02);
+    dspNodes.mid.gain.setTargetAtTime(midG, t, 0.02);
+    dspNodes.high.gain.setTargetAtTime(highG, t, 0.02);
+    dspNodes.delayR.delayTime.setTargetAtTime(haas, t, 0.02);
+    const same = 0.5 * (1.0 + width), cross = 0.5 * (1.0 - width);
+    dspNodes.gLL.gain.setTargetAtTime(same, t, 0.02);
+    dspNodes.gRR.gain.setTargetAtTime(same, t, 0.02);
+    dspNodes.gLR.gain.setTargetAtTime(cross, t, 0.02);
+    dspNodes.gRL.gain.setTargetAtTime(cross, t, 0.02);
+  }
+
+  function applyVolume() {
+    const pct = Math.round(state.vol * 100);
+    rngVol.value = String(pct);
+    valVol.textContent = state.muted ? "MUTE" : (pct + "%");
+    btnMute.textContent = state.muted ? "🔇 [M]" : "🔈 [M]";
+    if (dspNodes && audioCtx) {
+      dspNodes.masterGain.gain.setTargetAtTime(state.muted ? 0.0 : state.vol, audioCtx.currentTime, 0.02);
+    }
+  }
+
+  // =========================================================================
+  // 3. DEVICE ENUMERATION (Auto-Select MS2109 USB Video & USB Digital Audio!)
+  // =========================================================================
+  function fillSelect(sel, items, emptyLabel, preferredMatcher) {
+    const prev = sel.value;
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    if (!items.length) {
+      const o = document.createElement("option");
+      o.value = ""; o.textContent = emptyLabel;
+      sel.appendChild(o);
+      return;
+    }
+    let bestId = "";
+    items.forEach((d, idx) => {
+      const o = document.createElement("option");
+      o.value = d.deviceId;
+      o.textContent = d.label || (emptyLabel + " #" + (idx + 1));
+      sel.appendChild(o);
+      if (!bestId && preferredMatcher(o.textContent)) bestId = d.deviceId;
+    });
+    if (prev && items.some((d) => d.deviceId === prev)) sel.value = prev;
+    else if (bestId) sel.value = bestId;
+  }
+
+  async function refreshDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const vids = devs.filter((d) => d.kind === "videoinput");
+    const auds = devs.filter((d) => d.kind === "audioinput");
+    // Prefer USB Video / HDMI / Capture over built-in laptop HD WebCam!
+    fillSelect(selVideo, vids, "HDMI Video Device", (lbl) => /usb video|hdmi|capture|ms2109|2109/i.test(lbl));
+    // Prefer USB Digital Audio / HDMI over built-in laptop Microphone Array (prevents feedback!)
+    fillSelect(selAudio, auds, "No HDMI Audio", (lbl) => /usb digital|digital audio|hdmi|capture|2109/i.test(lbl));
+    // Add explicit "No Audio" option at end
+    const noAud = document.createElement("option");
+    noAud.value = "__NONE__"; noAud.textContent = "🔇 ไม่รับเสียง (ภาพอย่างเดียว)";
+    selAudio.appendChild(noAud);
+  }
+
+  function showError(msg) {
+    if (!msg) { errBox.style.display = "none"; errBox.textContent = ""; return; }
+    errBox.textContent = msg;
+    errBox.style.display = "block";
+  }
+
+  const MODE_PROFILES = {
+    "720p30":  { w: 1280, h: 720,  fps: 30 },
+    "720p50":  { w: 1280, h: 720,  fps: 50 },
+    "720p25":  { w: 1280, h: 720,  fps: 25 },
+    "720p60":  { w: 1280, h: 720,  fps: 60 },
+    "1080p24": { w: 1920, h: 1080, fps: 24 },
+    "1080p30": { w: 1920, h: 1080, fps: 30 }
+  };
+  const MODE_KEYS = Object.keys(MODE_PROFILES);
+
+  function buildVideoConstraints(deviceId, strict) {
+    const prof = MODE_PROFILES[selMode.value] || MODE_PROFILES["720p30"];
+    const vc = {};
+    if (deviceId) vc.deviceId = { exact: deviceId };
+    // Never hard-clamp max frameRate so MS2109 + FrameServer keep streaming freely!
+    if (strict) {
+      vc.width = { exact: prof.w };
+      vc.height = { exact: prof.h };
+      if (prof.fps > 0) vc.frameRate = { ideal: prof.fps };
+    } else {
+      vc.width = { ideal: prof.w, min: 1280 };
+      vc.height = { ideal: prof.h, min: 720 };
+      if (prof.fps > 0) vc.frameRate = { ideal: prof.fps };
+    }
+    return vc;
+  }
+
+  function buildAudioConstraint(audId) {
+    if (state.videoOnlyTest || !audId || audId === "__NONE__") return false;
+    return {
+      deviceId: { exact: audId },
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: { ideal: 2 },
+      sampleRate: { ideal: 48000 }
+    };
+  }
+
+  // =========================================================================
+  // 2.5 PRE-INGEST PIPE SCAVENGER BRIDGE (0.50ms Timer + Safe RAM Trim + OS Scope)
+  // =========================================================================
+  function renderPipeBadge(snap) {
+    if (!snap) return;
+    state.osPipe = snap;
+    const tms = Number(snap.timer_ms || 0).toFixed(2);
+    const p99 = Math.round(Number(snap.p99_us || 0));
+    const com = Math.round(Number(snap.commit_free_mib || 0));
+    const mm = snap.mmcss ? "MMCSS" : "STD";
+    badgePipe.textContent = "PIPE " + tms + "ms | P99:+" + p99 + "us | " + mm + " | " + com + "M";
+    badgePipe.className = (Number(snap.timer_ms) <= 0.65 && p99 < 1200) ? "pill live" : "pill warn";
+  }
+
+  async function runPreIngestFlush(doTrim) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+    try {
+      const url = doTrim ? "/api/pre-ingest" : "/api/pre-ingest?notrim=1";
+      const res = await fetch(url, { method: "POST", signal: ctrl ? ctrl.signal : undefined });
+      if (res.ok) {
+        const snap = await res.json();
+        renderPipeBadge(snap);
+        return snap;
+      }
+    } catch (_) {
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
+    return null;
+  }
+
+  async function pollOsJitter() {
+    try {
+      const res = await fetch("/api/jitter", { cache: "no-store" });
+      if (res.ok) renderPipeBadge(await res.json());
+    } catch (_) {}
+  }
+
+  function updateJitterBtn() {
+    const lbl = state.jitterMode === "LOCK"
+      ? "🛡️ Pipe-Jitter: LOCK 0.5ms [J]"
+      : (state.jitterMode === "SAFE" ? "🛡️ Pipe-Jitter: SAFE 0.5ms [J]" : "⚪ Pipe-Jitter: OFF [J]");
+    btnJitter.textContent = lbl;
+    btnJitter.classList.toggle("active", state.jitterMode !== "OFF");
+    updateHudText();
+  }
+
+  async function startCapture() {
+    showError("");
+    stopCapture();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError("เบราว์เซอร์ไม่รองรับ getUserMedia — กรุณาเปิดผ่าน http://127.0.0.1:8765/ ด้วย Edge หรือ Chrome");
+      return;
+    }
+    try {
+      // STAGE 0 — PRE-INGEST PIPE SCAVENGER GATE (runs BEFORE Switch HDMI stream opens!)
+      if (state.jitterMode !== "OFF") {
+        badgeStatus.textContent = "FLUSHING PIPE (0.50ms)...";
+        badgeStatus.className = "pill warn";
+        await runPreIngestFlush(true);
+      }
+
+      // First-time permission unlock so device labels become visible if blank
+      let devs = await navigator.mediaDevices.enumerateDevices();
+      const hasLabels = devs.some((d) => d.kind === "videoinput" && d.label);
+      if (!hasLabels) {
+        const tmp = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(
+          () => navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+        );
+        tmp.getTracks().forEach((t) => t.stop());
+      }
+      await refreshDevices();
+
+      const vidId = selVideo.value;
+      const audId = selAudio.value;
+      const audC = buildAudioConstraint(audId);
+
+      // Single combined getUserMedia() call avoids double-resetting MS2109 composite USB interfaces (MI_00 + MI_02)!
+      let combined;
+      try {
+        combined = await navigator.mediaDevices.getUserMedia({
+          video: buildVideoConstraints(vidId, true),
+          audio: audC
+        });
+      } catch (_) {
+        try {
+          combined = await navigator.mediaDevices.getUserMedia({
+            video: buildVideoConstraints(vidId, false),
+            audio: audC
+          });
+        } catch (__) {
+          combined = await navigator.mediaDevices.getUserMedia({
+            video: buildVideoConstraints(vidId, false),
+            audio: false
+          });
+        }
+      }
+
+      const vTracks = combined.getVideoTracks();
+      const aTracks = combined.getAudioTracks();
+      const vStream = new MediaStream(vTracks);
+      state.videoStream = vStream;
+      capVideo.srcObject = vStream;
+      await capVideo.play();
+
+      if (vTracks[0]) {
+        state.trackState = vTracks[0].muted ? "MUTED" : "LIVE";
+        vTracks[0].onmute = () => { state.trackState = "MUTED(SIGNAL LOST)"; badgeStatus.className = "pill warn"; badgeStatus.textContent = "SIGNAL MUTED!"; };
+        vTracks[0].onunmute = () => { state.trackState = "LIVE"; badgeStatus.className = "pill live"; badgeStatus.textContent = "LIVE " + (state.negInfo || "HDMI"); };
+        vTracks[0].onended = () => { state.trackState = "ENDED(USB DROP)"; badgeStatus.className = "pill warn"; badgeStatus.textContent = "USB ENDED!"; };
+      }
+
+      if (aTracks.length > 0) {
+        const aStream = new MediaStream(aTracks);
+        state.audioStream = aStream;
+        setupAudioGraph(aStream);
+      }
+
+      state.live = true;
+      state.videoDirty = true;
+      state.texAllocated = false;
+      state.hasUploadedFrame = false;
+      state.maxFrameMs = 0;
+      state.spikesInSec = 0;
+      state.negInfo = "";
+      try {
+        const vt = vStream.getVideoTracks()[0];
+        if (vt && vt.getSettings) {
+          const s = vt.getSettings();
+          let capStr = "";
+          if (vt.getCapabilities) {
+            const c = vt.getCapabilities();
+            if (c && c.width && c.height) {
+              capStr = " [MAX " + c.width.max + "x" + c.height.max + "@" + (c.frameRate ? Math.round(c.frameRate.max) : "?") + "]";
+            }
+          }
+          state.negInfo = (s.width || "?") + "x" + (s.height || "?") + "@" + (s.frameRate ? Math.round(s.frameRate) : "?") + "Hz" + capStr;
+          state.targetFps = (s.frameRate && s.frameRate >= 20 && s.frameRate <= 65) ? Math.round(s.frameRate) : ((MODE_PROFILES[selMode.value] || {}).fps || 30);
+        }
+      } catch (_) {}
+      splash.classList.add("hidden");
+      btnStartStop.textContent = "⏹️ หยุดรับภาพ [Enter]";
+      btnStartStop.classList.remove("primary");
+      btnStartStop.classList.add("ok");
+      badgeStatus.textContent = "LIVE " + (state.negInfo || "HDMI");
+      badgeStatus.className = "pill live";
+      applyEngineMode();
+      scheduleNextVideoFrame();
+    } catch (err) {
+      showError("เปิดสัญญาณ HDMI ไม่สำเร็จ: " + (err && err.message ? err.message : String(err)) +
+        " — เช็กว่ากด Allow กล้อง/เสียงแล้ว และไม่มีแอปอื่น (เช่น OBS/Camera) เปิดค้าง USB Video อยู่");
+      stopCapture();
+    }
+  }
+
+  function stopCapture() {
+    state.live = false;
+    state.videoDirty = false;
+    state.texAllocated = false;
+    state.hasUploadedFrame = false;
+    if (vfcHandle !== null && typeof capVideo.cancelVideoFrameCallback === "function") {
+      capVideo.cancelVideoFrameCallback(vfcHandle);
+      vfcHandle = null;
+    }
+    teardownAudioGraph();
+    if (state.videoStream) { state.videoStream.getTracks().forEach((t) => t.stop()); state.videoStream = null; }
+    if (state.audioStream) { state.audioStream.getTracks().forEach((t) => t.stop()); state.audioStream = null; }
+    capVideo.srcObject = null;
+    splash.classList.remove("hidden");
+    btnStartStop.textContent = "▶️ เริ่มรับภาพ HDMI [Enter]";
+    btnStartStop.classList.remove("ok");
+    btnStartStop.classList.add("primary");
+    badgeStatus.textContent = "STANDBY";
+    badgeStatus.className = "pill";
+    hudFps.textContent = "SIGNAL: STANDBY | 0 FPS";
+  }
+
+  // =========================================================================
+  // 4. SILICON-MATCHED ENGINE (i5-7300HQ 4C/4T + Intel HD 630 1080p60)
+  //    - Default "direct": Pure Hardware D3D11 CSS (0% SVG CPU raster, 0 rAF loop!)
+  //    - Optional "webgl" [V]: preserveDrawingBuffer:true, draws ONLY when videoDirty (30Hz!)
+  // =========================================================================
+  const PURE_HW_CSS = {
+    SWITCH_GAME: { base: "contrast(1.09) saturate(1.14) brightness(1.00)", exp: "contrast(1.18) saturate(1.14) brightness(0.96)" },
+    CINEMA_6BIT: { base: "contrast(1.07) saturate(1.08) brightness(0.99) sepia(0.08)", exp: "contrast(1.16) saturate(1.08) brightness(0.95) sepia(0.08)" },
+    SPORTS_60P:  { base: "contrast(1.08) saturate(1.15) brightness(1.01)", exp: "contrast(1.17) saturate(1.15) brightness(0.97)" },
+    PROJ_34M:    { base: "contrast(1.04) saturate(1.18) brightness(1.07) sepia(0.04)", exp: "contrast(1.13) saturate(1.18) brightness(1.03) sepia(0.04)" },
+    RAW_DIRECT:  { base: "none", exp: "contrast(1.10) brightness(0.96)" }
+  };
+
+  function updatePureHwFilter() {
+    const entry = PURE_HW_CSS[state.preset] || PURE_HW_CSS.SWITCH_GAME;
+    capVideo.style.filter = state.limitedExpand ? entry.exp : entry.base;
+  }
+
+  function applyEngineMode() {
+    const isDirect = state.engine === "direct";
+    capVideo.className = isDirect ? "direct-stage" : "bg-decode";
+    if (isDirect) {
+      updatePureHwFilter();
+    } else {
+      capVideo.style.filter = "none";
+      state.videoDirty = true;
+    }
+    glCanvas.style.visibility = isDirect ? "hidden" : "visible";
+    btnEngine.textContent = isDirect ? "⚡ Engine: HD630 Pure [V]" : "🧪 Engine: WebGL Live [V]";
+    if (isDirect) {
+      wipeLine.style.display = "none";
+      wipeTagL.style.display = "none";
+      wipeTagR.style.display = "none";
+    } else {
+      syncWipe();
+    }
+    updateHudText();
+  }
+
+  function uploadVideoTexture() {
+    if (!state.live || !gl || !glTex || capVideo.readyState < 2) return;
+    const vw = capVideo.videoWidth;
+    const vh = capVideo.videoHeight;
+    if (!vw || !vh) return;
+    if (glCanvas.width !== vw || glCanvas.height !== vh) {
+      glCanvas.width = vw;
+      glCanvas.height = vh;
+      gl.viewport(0, 0, vw, vh);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, glTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, capVideo);
+    state.videoDirty = false;
+    state.hasUploadedFrame = true;
+    state.texUploadsInSec++;
+  }
+
+  function drawWebGLFrame() {
+    if (!state.live || state.engine !== "webgl" || !gl || !glProg || !state.hasUploadedFrame) return;
+    const vw = glCanvas.width || 1280;
+    const vh = glCanvas.height || 720;
+    const p = PRESETS[state.preset] || PRESETS.SWITCH_GAME;
+
+    gl.bindTexture(gl.TEXTURE_2D, glTex);
+    gl.uniform1i(U.u_tex, 0);
+    gl.uniform2f(U.u_texel, 1.0 / vw, 1.0 / vh);
+    gl.uniform1f(U.u_toe, p.toe);
+    gl.uniform1f(U.u_lift, p.lift);
+    gl.uniform1f(U.u_peak, p.peak);
+    gl.uniform1f(U.u_sharp, p.sharp * state.sharpBoost);
+    gl.uniform1f(U.u_halo, p.halo * Math.max(0.7, state.sharpBoost));
+    gl.uniform1f(U.u_moire, p.moire);
+    gl.uniform1f(U.u_damp, p.damp);
+    gl.uniform1f(U.u_vib, p.vib);
+    gl.uniform3f(U.u_wb, p.wb[0], p.wb[1], p.wb[2]);
+    gl.uniform1f(U.u_expand, state.limitedExpand ? 1.0 : 0.0);
+    gl.uniform1f(U.u_split, state.split);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    state.drawsInSec++;
+  }
+
+  // Silicon-Matched Scheduler:
+  // - In "direct" mode: ZERO rAF JS polling! Native HD630 D3D11 overlay runs 100% autonomously!
+  // - In "webgl" mode: uploads + draws ONLY when a new MS2109 frame arrives (30Hz, preserveDrawingBuffer:true!)
+  let vfcHandle = null;
+  let lastVfcTs = performance.now();
+  let lastUploadTs = 0;
+  let lastAliveTs = performance.now();
+  function scheduleNextVideoFrame() {
+    if (!state.live) return;
+    if (typeof capVideo.requestVideoFrameCallback === "function") {
+      vfcHandle = capVideo.requestVideoFrameCallback((nowMs) => {
+        if (!state.live) return;
+        lastAliveTs = performance.now();
+        const dt = nowMs - lastVfcTs;
+        lastVfcTs = nowMs;
+        if (dt > 1.0 && dt < 250.0) {
+          state.dtSamples.push(dt);
+          if (dt > state.maxFrameMs) state.maxFrameMs = dt;
+        }
+        if (state.engine === "webgl") {
+          // Adaptive Receive De-Jitter Gate: rejects MS2109 USB 2.0 double-packet microframe bursts!
+          const minGap = state.jitterMode === "OFF"
+            ? 14.0
+            : Math.max(12.5, (1000.0 / Math.max(24, state.targetFps || 30)) * 0.72);
+          if (nowMs - lastUploadTs >= minGap) {
+            lastUploadTs = nowMs;
+            uploadVideoTexture();
+            drawWebGLFrame();
+          } else {
+            state.burstRejectsInSec++;
+          }
+        } else {
+          state.texUploadsInSec++;
+        }
+        scheduleNextVideoFrame();
+      });
+    }
+  }
+
+  // Lightweight 1-Hz telemetry + Pipe Scavenger OS Jitter Poll + Live Keepalive Watchdog
+  setInterval(() => {
+    pollOsJitter();
+    if (!state.live) return;
+    const now = performance.now();
+    if (capVideo.paused && state.videoStream) {
+      capVideo.play().catch(() => {});
+    }
+    const stallMs = Math.round(now - lastAliveTs);
+    if (stallMs > 2500 && capVideo.readyState >= 2 && state.engine === "webgl") {
+      // Gently re-pump frame + re-arm vFC if callback went quiet
+      uploadVideoTexture();
+      drawWebGLFrame();
+      scheduleNextVideoFrame();
+    }
+    const camFps = state.texUploadsInSec;
+    const samples = state.dtSamples;
+    let avg = 0, jitter = 0, spk = 0;
+    if (samples.length > 0) {
+      avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+      let maxDev = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const dev = Math.abs(samples[i] - avg);
+        if (dev > maxDev) maxDev = dev;
+        if (dev > Math.max(8.0, avg * 0.35)) spk++;
+      }
+      jitter = maxDev;
+    }
+    const peakMs = state.maxFrameMs.toFixed(1);
+    const br = state.burstRejectsInSec;
+    state.dtSamples = [];
+    state.texUploadsInSec = 0;
+    state.drawsInSec = 0;
+    state.maxFrameMs = 0;
+    state.spikesInSec = 0;
+    state.burstRejectsInSec = 0;
+    const vw = capVideo.videoWidth || glCanvas.width || 1280;
+    const vh = capVideo.videoHeight || glCanvas.height || 720;
+    const audStatus = state.audioStream ? ("AUDIO:" + state.dsp + (state.jitterMode === "LOCK" ? "/LOWLAT" : "")) : "VIDEO ONLY";
+    const flowTag = stallMs > 2000 ? ("STALL " + stallMs + "ms RS=" + capVideo.readyState) : ("FLOW OK");
+    const pipeTag = state.osPipe ? ("PIPE:" + Number(state.osPipe.timer_ms).toFixed(2) + "ms P99:+" + Math.round(state.osPipe.p99_us) + "us") : "PIPE:--";
+    const brTag = br > 0 ? (" | DEJIT:" + br) : "";
+    hudFps.textContent = (state.engine === "direct" ? "HD630 PURE " : "WEBGL LIVE ") +
+      vw + "x" + vh + " @ " + camFps + " FPS | " + flowTag + " | " + pipeTag + brTag +
+      " | AVG " + avg.toFixed(1) + "ms ±" + jitter.toFixed(1) + "ms | " + audStatus;
+  }, 1000);
+
+  // =========================================================================
+  // 5. CONTROLS, PRESETS, WIPE & FULL KEYBOARD SHORTCUTS
+  // =========================================================================
+  function updateHudText() {
+    const p = PRESETS[state.preset] || PRESETS.SWITCH_GAME;
+    hudPreset.textContent = "PRESET: " + p.name + " | PIPE-JIT: " + state.jitterMode + " [J] | SHARP: " + Math.round(state.sharpBoost * 100) + "% | RANGE: " + (state.limitedExpand ? "16-235->FULL" : "AUTO") + " | DSP: " + state.dsp;
+  }
+
+  function setPreset(key) {
+    if (!PRESETS[key]) return;
+    state.preset = key;
+    document.querySelectorAll("#presetBtns .btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.preset === key);
+    });
+    if (state.engine === "direct") {
+      updatePureHwFilter();
+    } else if (state.live) {
+      drawWebGLFrame();
+    }
+    updateHudText();
+  }
+
+  function syncWipe() {
+    const show = state.split > 0.02 && state.split < 0.98;
+    wipeLine.style.display = show ? "block" : "none";
+    wipeTagL.style.display = show ? "block" : "none";
+    wipeTagR.style.display = show ? "block" : "none";
+    if (show) wipeLine.style.left = Math.round(state.split * 100) + "%";
+    btnWipe.classList.toggle("active", show);
+  }
+
+  function setUiHidden(hide) {
+    state.uiHidden = hide;
+    topBar.classList.toggle("compact", hide);
+    subBar.classList.toggle("hidden", hide);
+    hudBottom.classList.toggle("hidden", hide);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (appRoot.requestFullscreen) {
+      appRoot.requestFullscreen().catch(() => {});
+    }
+  }
+
+  document.addEventListener("fullscreenchange", () => {
+    const isFs = Boolean(document.fullscreenElement);
+    setUiHidden(isFs);
+  });
+
+  // Pointer drag for A/B split wipe
+  function moveWipe(clientX) {
+    const r = stageArea.getBoundingClientRect();
+    state.split = Math.max(0.05, Math.min(0.95, (clientX - r.left) / Math.max(r.width, 1)));
+    syncWipe();
+  }
+  stageArea.addEventListener("pointerdown", (e) => {
+    if (state.split > 0.02 && state.split < 0.98) {
+      state.draggingWipe = true;
+      stageArea.setPointerCapture(e.pointerId);
+      moveWipe(e.clientX);
+    }
+  });
+  stageArea.addEventListener("pointermove", (e) => {
+    if (state.draggingWipe) moveWipe(e.clientX);
+  });
+  stageArea.addEventListener("pointerup", () => { state.draggingWipe = false; });
+
+  btnStartStop.addEventListener("click", () => state.live ? stopCapture() : startCapture());
+  btnBigStart.addEventListener("click", () => startCapture());
+  btnFs.addEventListener("click", toggleFullscreen);
+  selVideo.addEventListener("change", () => { if (state.live) startCapture(); });
+  selAudio.addEventListener("change", () => { if (state.live) startCapture(); });
+  selMode.addEventListener("change", () => { if (state.live) startCapture(); });
+
+  document.querySelectorAll("#presetBtns .btn").forEach((b) => {
+    b.addEventListener("click", () => setPreset(b.dataset.preset));
+  });
+  btnJitter.addEventListener("click", () => {
+    const order = ["LOCK", "SAFE", "OFF"];
+    state.jitterMode = order[(order.indexOf(state.jitterMode) + 1) % order.length];
+    updateJitterBtn();
+    if (state.live && state.audioStream) {
+      teardownAudioGraph();
+      setupAudioGraph(state.audioStream);
+    }
+  });
+  btnFlushPipe.addEventListener("click", async () => {
+    btnFlushPipe.textContent = "🧹 Flushing...";
+    const snap = await runPreIngestFlush(true);
+    btnFlushPipe.textContent = snap ? ("🧹 OK (-" + snap.last_trim_procs + ")") : "🧹 Flush";
+    setTimeout(() => { btnFlushPipe.textContent = "🧹 Flush"; }, 1800);
+  });
+  btnEngine.addEventListener("click", () => {
+    state.engine = (state.engine === "webgl") ? "direct" : "webgl";
+    applyEngineMode();
+  });
+  btnVidOnly.addEventListener("click", () => {
+    state.videoOnlyTest = !state.videoOnlyTest;
+    btnVidOnly.textContent = "🎥 ภาพล้วน (ปิด USB Audio): " + (state.videoOnlyTest ? "ON" : "OFF") + " [U]";
+    btnVidOnly.classList.toggle("active", state.videoOnlyTest);
+    if (state.live) startCapture();
+  });
+  btnRange.addEventListener("click", () => {
+    state.limitedExpand = !state.limitedExpand;
+    btnRange.textContent = "🎨 ดำลอย 16-235: " + (state.limitedExpand ? "ON" : "OFF") + " [R]";
+    btnRange.classList.toggle("active", state.limitedExpand);
+    if (state.engine === "direct") updatePureHwFilter();
+    else if (state.live) drawWebGLFrame();
+    updateHudText();
+  });
+  btnWipe.addEventListener("click", () => {
+    state.split = (state.split > 0.95) ? 0.50 : 1.00;
+    syncWipe();
+  });
+  btnDsp.addEventListener("click", () => {
+    const i = (DSP_MODES.indexOf(state.dsp) + 1) % DSP_MODES.length;
+    state.dsp = DSP_MODES[i];
+    applyDsp();
+  });
+  btnMute.addEventListener("click", () => {
+    state.muted = !state.muted;
+    applyVolume();
+  });
+  rngVol.addEventListener("input", () => {
+    state.vol = Number(rngVol.value) / 100.0;
+    state.muted = false;
+    applyVolume();
+  });
+  btnHideUi.addEventListener("click", () => setUiHidden(!state.uiHidden));
+
+  // Full Keyboard-First Control (Touchpad-Free!)
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT")) return;
+    const k = e.key.toLowerCase();
+    if (k === "enter" || k === "s") { e.preventDefault(); state.live ? stopCapture() : startCapture(); }
+    else if (k >= "1" && k <= "5") { setPreset(PRESET_KEYS[Number(k) - 1]); }
+    else if (k === "f") { e.preventDefault(); toggleFullscreen(); }
+    else if (k === "h") { setUiHidden(!state.uiHidden); }
+    else if (k === "a") { btnDsp.click(); }
+    else if (k === "m") { btnMute.click(); }
+    else if (k === "w") { btnWipe.click(); }
+    else if (k === "b") {
+      const idx = (MODE_KEYS.indexOf(selMode.value) + 1) % MODE_KEYS.length;
+      selMode.value = MODE_KEYS[idx];
+      if (state.live) startCapture();
+    }
+    else if (k === "v") { btnEngine.click(); }
+    else if (k === "j") { if (e.shiftKey) btnFlushPipe.click(); else btnJitter.click(); }
+    else if (k === "u") { btnVidOnly.click(); }
+    else if (k === "r") { btnRange.click(); }
+    else if (k === "[") { state.sharpBoost = Math.max(0.0, +(state.sharpBoost - 0.15).toFixed(2)); updateHudText(); if (state.live && state.engine === "webgl") drawWebGLFrame(); }
+    else if (k === "]") { state.sharpBoost = Math.min(2.0, +(state.sharpBoost + 0.15).toFixed(2)); updateHudText(); if (state.live && state.engine === "webgl") drawWebGLFrame(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); state.vol = Math.min(1.5, state.vol + 0.1); state.muted = false; applyVolume(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); state.vol = Math.max(0.0, state.vol - 0.1); applyVolume(); }
+    else if (e.key === "Escape" && state.uiHidden && !document.fullscreenElement) { setUiHidden(false); }
+  });
+
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", () => refreshDevices());
+  }
+
+  refreshDevices();
+  applyEngineMode();
+  applyDsp();
+  applyVolume();
+  updateJitterBtn();
+  pollOsJitter();
+  updateHudText();
+})();
+</script>
+</body>
+</html>

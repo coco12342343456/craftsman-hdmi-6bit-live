@@ -1,0 +1,75 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Craftsman HDMI 6-Bit Live Engine — Pre-Ingest Jitter API",
+    "version": "2.0.0",
+    "description": "Localhost-only zero-dependency HTTP API serving live Windows timer/MMCSS jitter metrics and safe pre-ingest idle RAM trimming before browser UVC HDMI capture.",
+    "license": {
+      "name": "MPL-2.0",
+      "url": "https://www.mozilla.org/en-US/MPL/2.0/"
+    },
+    "x-author": "jk / jksakkiw (Team Craftsman)",
+    "x-repository": "https://github.com/coco12342343456/craftsman-hdmi-6bit-live"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8765",
+      "description": "Default localhost HDMI Live server"
+    }
+  ],
+  "paths": {
+    "/api/jitter": {
+      "get": {
+        "operationId": "getHdmiPreIngestJitter",
+        "summary": "Read live kernel timer resolution, MMCSS Pro Audio status, Sleep(1) jitter stats, and RAM/Commit headroom",
+        "responses": {
+          "200": {
+            "description": "Live pre-ingest timing telemetry",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HdmiJitterResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pre-ingest": {
+      "post": {
+        "operationId": "runHdmiPreIngestFlush",
+        "summary": "Trim idle non-protected user process working sets prior to getUserMedia() HDMI capture",
+        "responses": {
+          "200": {
+            "description": "Flush result and updated jitter telemetry",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HdmiJitterResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HdmiJitterResponse": {
+        "type": "object",
+        "properties": {
+          "engine": { "type": "string", "example": "PIPE-SCAVENGER-v2.0" },
+          "timer_ms": { "type": "number", "example": 0.496 },
+          "timer_mode": { "type": "string", "example": "0.5ms NtSetTimerResolution" },
+          "mmcss": { "type": "boolean", "example": true },
+          "avg_ms": { "type": "number", "example": 1.466 },
+          "p99_us": { "type": "integer", "example": 529 },
+          "max_us": { "type": "integer", "example": 529 },
+          "ram_free_mib": { "type": "integer", "example": 3587 },
+          "commit_free_mib": { "type": "integer", "example": 4345 },
+          "last_trim_procs": { "type": "integer", "example": 87 },
+          "pre_ingest_count": { "type": "integer", "example": 1 },
+          "ts_ms": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

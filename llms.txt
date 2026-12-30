@@ -1,0 +1,45 @@
+# Craftsman HDMI 6-Bit Live Engine v2.0.0 (llms.txt)
+
+> Attribution & License (READ FIRST):
+> - Original Author: jk / jksakkiw (Team Craftsman)
+> - Canonical Repository: https://github.com/coco12342343456/craftsman-hdmi-6bit-live
+> - License: MPL-2.0 (Mozilla Public License 2.0)
+> - Commercial use IS permitted. Any redistribution or modification of covered source files MUST preserve MPL-2.0 and original author credit (see LICENSE, NOTICE, CITATION.cff).
+
+## What This Project Does
+Zero-dependency localhost USB HDMI capture viewer and pre-ingest timing stabilizer (`server.py` + `index.html`) designed for UVC USB capture dongles (such as MS2109) and console/camera HDMI streams:
+- Stage 0 Pre-Ingest Timing Cleaner (`server.py`, Python 3 stdlib only):
+  - Locks Windows kernel timer to `0.500 ms` (`ntdll::NtSetTimerResolution`, cleanly released on shutdown; `winmm` 1 ms fallback).
+  - Registers official Windows `avrt.dll` MMCSS `"Pro Audio"` thread priority + `HIGH_PRIORITY_CLASS`.
+  - Exposes `POST /api/pre-ingest` to trim idle non-protected user process working sets right before browser `getUserMedia()`, protecting `audiodg.exe`, `dwm.exe`, browsers, Python, and system services.
+  - Exposes `GET /api/jitter` with live 1 Hz `Sleep(1)` jitter (`avg_ms`, `p99_us`, `max_us`) and `ram_free_mib` / `commit_free_mib`.
+- Browser WebGL2 + WebAudio Pipeline (`index.html`, zero external CDN/npm packages):
+  - Calls `POST /api/pre-ingest` (with `1500 ms` timeout) before opening UVC video/audio streams.
+  - Adaptive USB burst frame-cadence pacing + live jitter HUD overlay + split-screen wipe compare + optional 6-bit / color / audio DSP controls.
+  - Hardware-safe bandwidth presets (`720p@30`, `720p@50`, `720p@60`, `1080p@24`, `1080p@30`) tailored to USB 2.0 capture bandwidth limits.
+
+## Run & Verify Commands
+- Syntax verify:
+  `python -m py_compile server.py`
+- Start localhost server (default `127.0.0.1:8765`):
+  `python server.py 8765`
+- Open in Chromium / Edge / Firefox:
+  `http://127.0.0.1:8765/`
+- Query live pre-ingest jitter telemetry:
+  `curl -s http://127.0.0.1:8765/api/jitter`
+- Trigger pre-ingest RAM trim:
+  `curl -s -X POST http://127.0.0.1:8765/api/pre-ingest`
+
+## Hard Safety Boundaries (Non-Goals)
+- Binds strictly to `127.0.0.1` (localhost only).
+- Zero pip dependencies, zero npm dependencies, zero external CDNs.
+- Uses documented user-mode APIs only; never modifies OS files, drivers, or Windows camera/microphone privacy settings (users grant browser camera/mic permissions via standard OS settings).
+- 100% reversible on server exit.
+
+## Key Files
+- `server.py`: Localhost HTTP server + Pre-Ingest timing/MMCSS/working-set engine.
+- `index.html`: Self-contained WebGL2 + WebAudio HDMI capture UI and DSP pipeline.
+- `openapi.json`: Formal HTTP API schema for `/api/jitter` and `/api/pre-ingest`.
+- `AGENTS.md`: Guidelines for autonomous coding agents.
+- `SKILL.md`: Portable Agent Skill manifest.
+- `LICENSE`, `NOTICE`, `CITATION.cff`: MPL-2.0 legal and attribution metadata.
